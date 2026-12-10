@@ -31,6 +31,12 @@ pub fn window_size_for(level: Level) -> egui::Vec2 {
     ) + WINDOW_EXTRA
 }
 
+/// Window title: the app name followed by the selected level.
+pub fn window_title(level_index: usize) -> String {
+    let level: Level = LEVELS[level_index.min(LEVELS.len() - 1)];
+    format!("Сапер | {}", level.name)
+}
+
 pub struct App {
     game: Minesweeper,
     level_index: usize,
@@ -294,6 +300,8 @@ impl eframe::App for App {
             let size: egui::Vec2 = window_size_for(LEVELS[self.level_index]);
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+            ui.ctx()
+                .send_viewport_cmd(egui::ViewportCommand::Title(window_title(self.level_index)));
         }
 
         egui::CentralPanel::default().show(ui, |ui| {
@@ -316,7 +324,7 @@ impl eframe::App for App {
                         }
                     }
                     ui.separator();
-                    let record: String = format!("Статистика");
+                    let record: &str = "Статистика";
                     if ui.button(record).clicked() {
                         self.show_stats = true;
                         ui.close();
@@ -622,6 +630,15 @@ mod tests {
         for (key, action) in CONTROLS {
             assert!(!key.is_empty() && !action.is_empty());
         }
+    }
+
+    #[test]
+    fn title_names_the_selected_level() {
+        for (i, level) in LEVELS.iter().enumerate() {
+            let title: String = window_title(i);
+            assert!(title.starts_with("Сапер") && title.contains(level.name));
+        }
+        assert_eq!(window_title(99), window_title(LEVELS.len() - 1));
     }
 
     #[test]

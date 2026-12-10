@@ -22,7 +22,7 @@ fn main() -> eframe::Result<()> {
         .with_inner_size(app::window_size_for(LEVELS[settings.level]))
         .with_resizable(false)
         .with_maximize_button(false)
-        .with_title("Сапер")
+        .with_title(app::window_title(settings.level))
         .with_icon(icon);
     if let Some((x, y)) = settings.window_pos {
         viewport = viewport.with_position(egui::pos2(x as f32, y as f32));
