@@ -37,6 +37,9 @@ pub fn window_title(level_index: usize) -> String {
     format!("Сапер | {}", level.name)
 }
 
+/// The game is lost when the timer reaches this value (the counter has three digits).
+const MAX_TIME: Duration = Duration::from_secs(999);
+
 pub struct App {
     game: Minesweeper,
     level_index: usize,
@@ -47,6 +50,7 @@ pub struct App {
     show_stats: bool,
     show_about: bool,
     message: String,
+    timed_out: bool,
     resize_window: bool,
     field_pressed: bool,
     sounds: Sounds,
@@ -69,6 +73,7 @@ impl App {
             show_stats: false,
             show_about: false,
             message: String::new(),
+            timed_out: false,
             resize_window: true,
             field_pressed: false,
             sounds,
@@ -99,6 +104,20 @@ impl App {
         self.started = None;
         self.elapsed = Duration::ZERO;
         self.message.clear();
+        self.timed_out = false;
+    }
+
+    /// Loses the game once the timer hits `MAX_TIME`.
+    fn check_timeout(&mut self) {
+        if let Some(start) = self.started
+            && start.elapsed() >= MAX_TIME
+        {
+            let before: GameStatus = self.game.status;
+            if self.game.time_out() {
+                self.timed_out = true;
+                self.settle(before, 0);
+            }
+        }
     }
 
     fn act(&mut self, x: usize, y: usize, chord: bool) {
@@ -111,10 +130,15 @@ impl App {
         if self.game.status == GameStatus::Playing && self.started.is_none() {
             self.started = Some(Instant::now());
         }
+        self.settle(before, opened);
+    }
+
+    /// Stops the clock, records the result and plays sounds after the game state changed.
+    fn settle(&mut self, before: GameStatus, opened: usize) {
         if let Some(start) = self.started
             && matches!(self.game.status, GameStatus::Won | GameStatus::Lost)
         {
-            self.elapsed = start.elapsed();
+            self.elapsed = start.elapsed().min(MAX_TIME);
             self.started = None;
         }
         if self.game.status != before
@@ -130,7 +154,11 @@ impl App {
         if self.game.status == GameStatus::Won {
             self.message = "Перемога!".to_owned();
         } else if self.game.status == GameStatus::Lost {
-            self.message = "Міна! Гра закінчена".to_owned();
+            self.message = if self.timed_out {
+                "Час вийшов! Гра закінчена".to_owned()
+            } else {
+                "Міна! Гра закінчена".to_owned()
+            };
         } else if opened > 0 {
             self.message.clear();
         }
@@ -274,6 +302,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let pal: Palette = Palette::new(ui.visuals().dark_mode);
 
+        self.check_timeout();
         if self.started.is_some() {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
@@ -630,6 +659,11 @@ mod tests {
         for (key, action) in CONTROLS {
             assert!(!key.is_empty() && !action.is_empty());
         }
+    }
+
+    #[test]
+    fn the_timer_limit_matches_the_three_digit_counter() {
+        assert_eq!(MAX_TIME.as_secs(), 999);
     }
 
     #[test]

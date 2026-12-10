@@ -294,6 +294,17 @@ impl Minesweeper {
         }
     }
 
+    /// Ends a running game as lost without an explosion (the timer ran out).
+    /// Returns `true` if the game was actually running.
+    pub fn time_out(&mut self) -> bool {
+        if self.status == GameStatus::Playing {
+            self.status = GameStatus::Lost;
+            true
+        } else {
+            false
+        }
+    }
+
     /// What the UI should draw for a cell.
     pub fn view(&self, i: usize) -> u8 {
         let cell: u8 = self.cells[i];
@@ -344,6 +355,18 @@ mod tests {
         let g = Minesweeper::with_seed(NOVICE, 1);
         assert_eq!(g.status, GameStatus::Ready);
         assert!(mine_cells(&g).is_empty());
+    }
+
+    #[test]
+    fn time_out_loses_only_a_running_game() {
+        let mut g = Minesweeper::with_seed(NOVICE, 1);
+        assert!(!g.time_out());
+        assert_eq!(g.status, GameStatus::Ready);
+        g.reveal(4, 4);
+        assert!(g.time_out());
+        assert_eq!(g.status, GameStatus::Lost);
+        assert!(!g.time_out());
+        assert!(!g.active());
     }
 
     #[test]
