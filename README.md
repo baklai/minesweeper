@@ -10,6 +10,7 @@ Written in Rust with [egui](https://github.com/emilk/egui); runs on Windows, Lin
 - Chord: open all neighbours of a number once enough flags are placed around it
 - Level, sound setting, window position, best times and statistics are remembered between sessions
 - Statistics window: click `Статистика` in the `Гра` menu to see games played, wins, win rate, best and average time for every level
+- About window: click `Довідка` for the controls and the location of the settings file
 - Light and dark themes, following the system setting
 - Sound effects, synthesised in code (no audio files); can be switched off in the menu
 

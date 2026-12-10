@@ -39,6 +39,7 @@ pub struct App {
     best: Records,
     stats: [Stats; 3],
     show_stats: bool,
+    show_about: bool,
     message: String,
     resize_window: bool,
     field_pressed: bool,
@@ -60,6 +61,7 @@ impl App {
             best: settings.records,
             stats: settings.stats,
             show_stats: false,
+            show_about: false,
             message: String::new(),
             resize_window: true,
             field_pressed: false,
@@ -186,6 +188,70 @@ impl App {
         }
     }
 
+    /// Modal window with information about the program.
+    fn about_modal(&mut self, ctx: &egui::Context) {
+        if !self.show_about {
+            return;
+        }
+        let response = egui::Modal::new(egui::Id::unique("about_modal")).show(ctx, |ui| {
+            ui.set_width(320.0);
+            let dark: bool = ui.visuals().dark_mode;
+            let (accent, _) = stats_colors(dark);
+            let pal: Palette = Palette::new(dark);
+
+            ui.horizontal(|ui| {
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::vec2(44.0, 44.0), egui::Sense::hover());
+                draw_face(&ui.painter_at(rect), rect, Face::Smile, false, &pal);
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new("Сапер").heading().strong());
+                    ui.label(
+                        egui::RichText::new(format!("Версія {}", env!("CARGO_PKG_VERSION")))
+                            .small()
+                            .weak(),
+                    );
+                });
+            });
+            ui.add_space(6.0);
+            ui.label("Класична логічна гра: відкрийте всі клітинки, не підірвавшись на мінах.");
+            ui.add_space(8.0);
+
+            info_card(ui, "Керування", |ui| {
+                egui::Grid::new("about_controls")
+                    .num_columns(2)
+                    .spacing([12.0, 4.0])
+                    .show(ui, |ui| {
+                        for (key, action) in CONTROLS {
+                            ui.label(egui::RichText::new(key).monospace().strong().color(accent));
+                            ui.label(action);
+                            ui.end_row();
+                        }
+                    });
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(
+                        "Якщо навколо цифри стільки ж прапорців, скільки вона показує, \
+                         клік по ній відкриє решту сусідніх клітинок. \
+                         Перший хід завжди безпечний.",
+                    )
+                    .small()
+                    .weak(),
+                );
+            });
+            ui.add_space(8.0);
+
+            if ui
+                .add_sized([ui.available_width(), 28.0], egui::Button::new("Закрити"))
+                .clicked()
+            {
+                ui.close();
+            }
+        });
+        if response.should_close() {
+            self.show_about = false;
+        }
+    }
+
     fn current_elapsed(&self) -> Duration {
         match self.started {
             Some(start) => start.elapsed(),
@@ -250,12 +316,8 @@ impl eframe::App for App {
                         }
                     }
                     ui.separator();
-                    let record: String =
-                        format!("Статистика");
-                    if ui
-                        .button(record)
-                        .clicked()
-                    {
+                    let record: String = format!("Статистика");
+                    if ui.button(record).clicked() {
                         self.show_stats = true;
                         ui.close();
                     }
@@ -268,14 +330,9 @@ impl eframe::App for App {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 });
-                ui.menu_button("Довідка", |ui| {
-                    ui.label("ЛКМ по закритій клітині - відкрити");
-                    ui.label("ПКМ - поставити/зняти прапор");
-                    ui.label(
-                        "ЛКМ або СКМ по цифрі - відкрити сусідів, якщо поруч стільки ж прапорів",
-                    );
-                    ui.label("Перший хід завжди безпечний");
-                });
+                if ui.button("Довідка").clicked() {
+                    self.show_about = true;
+                }
             });
 
             ui.separator();
@@ -396,7 +453,31 @@ impl eframe::App for App {
         });
 
         self.stats_modal(ui.ctx());
+        self.about_modal(ui.ctx());
     }
+}
+
+/// Mouse and keyboard controls shown in the about window.
+const CONTROLS: [(&str, &str); 4] = [
+    ("ЛКМ", "відкрити клітинку"),
+    ("ПКМ", "поставити / зняти прапорець"),
+    ("СКМ", "відкрити сусідів цифри"),
+    ("F2", "нова гра"),
+];
+
+/// A titled rounded box used by the about window.
+fn info_card(ui: &mut egui::Ui, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new()
+        .fill(ui.visuals().faint_bg_color)
+        .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+        .corner_radius(8)
+        .inner_margin(8)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(title).strong());
+            ui.add_space(4.0);
+            add_contents(ui);
+        });
 }
 
 /// Accent (wins) and gold (records) colours that stay readable in both themes.
@@ -534,6 +615,13 @@ mod tests {
         assert_eq!(fmt_time(None), "—");
         assert_eq!(fmt_time(Some(Duration::from_millis(23_450))), "23.4 с");
         assert_eq!(fmt_time(Some(Duration::from_secs(5))), "5.0 с");
+    }
+
+    #[test]
+    fn every_control_has_a_key_and_a_description() {
+        for (key, action) in CONTROLS {
+            assert!(!key.is_empty() && !action.is_empty());
+        }
     }
 
     #[test]
